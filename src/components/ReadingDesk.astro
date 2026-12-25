@@ -1,0 +1,342 @@
+---
+import Icon from "./Icon.astro";
+---
+
+<section class="desk-wrap shell" data-reading-desk hidden aria-label="案头在读">
+  <div class="desk-card">
+    <div class="desk-head">
+      <p class="eyebrow">
+        <span class="desk-dot" aria-hidden="true"></span>
+        ON THE DESK · 案头在读
+      </p>
+      <button type="button" class="desk-notes-btn" data-notes-open>
+        <Icon name="bookmark" size={13} />
+        <span>书签与摘录</span>
+        <span class="desk-notes-count" data-desk-notes-count>0</span>
+      </button>
+    </div>
+
+    <div class="desk-body">
+      <a class="desk-cover" href="#" data-desk-link-cover>
+        <img src="" alt="" data-desk-cover width="120" height="180" loading="lazy" />
+      </a>
+
+      <div class="desk-info">
+        <div class="desk-title-row">
+          <a class="desk-title" href="#" data-desk-title>—</a>
+          <span class="desk-author" data-desk-author></span>
+        </div>
+        <p class="desk-chapter" data-desk-chapter></p>
+        <div class="desk-progress">
+          <div class="desk-progress__bar" aria-hidden="true">
+            <span class="desk-progress__fill" data-desk-fill></span>
+          </div>
+          <span class="desk-progress__pct" data-desk-pct>0%</span>
+        </div>
+      </div>
+
+      <div class="desk-actions">
+        <a class="btn btn--brass btn--small" href="#" data-desk-cta>
+          继续阅读
+          <Icon name="arrow-right" size={14} />
+        </a>
+      </div>
+    </div>
+
+    <div class="desk-recent" data-desk-recent hidden>
+      <span class="desk-recent__label">最近翻过</span>
+      <div class="desk-recent__list" data-desk-recent-list></div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .desk-wrap {
+    padding-top: 2rem;
+    padding-bottom: 0.5rem;
+  }
+  .desk-wrap[hidden] {
+    display: none;
+  }
+  .desk-card {
+    position: relative;
+    padding: 1.15rem 1.4rem;
+    border: 1px solid color-mix(in srgb, var(--c-brass) 28%, transparent);
+    border-radius: 2px;
+    background:
+      linear-gradient(120deg, color-mix(in srgb, var(--c-brass) 7%, transparent), transparent 48%),
+      color-mix(in srgb, var(--c-panel) 84%, transparent);
+    box-shadow:
+      0 22px 46px -30px rgba(0, 0, 0, 0.7),
+      inset 0 1px 0 rgba(255, 236, 198, 0.08);
+    backdrop-filter: blur(8px);
+  }
+  .desk-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-bottom: 0.85rem;
+    margin-bottom: 0.95rem;
+    border-bottom: 1px solid color-mix(in srgb, var(--c-line) 70%, transparent);
+  }
+  .desk-head .eyebrow {
+    margin: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.48rem;
+  }
+  .desk-dot {
+    width: 0.36rem;
+    height: 0.36rem;
+    border-radius: 50%;
+    background: #c9614b;
+    box-shadow: 0 0 8px rgba(201, 97, 75, 0.75);
+  }
+  .desk-notes-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.25rem 0.6rem;
+    border: 1px solid var(--c-line);
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--c-paper) 50%, transparent);
+    color: var(--c-muted);
+    font-family: var(--font-serif);
+    font-size: 0.72rem;
+    cursor: pointer;
+    transition:
+      color 180ms ease,
+      border-color 180ms ease;
+  }
+  .desk-notes-btn:hover {
+    color: var(--c-brass);
+    border-color: color-mix(in srgb, var(--c-brass) 48%, transparent);
+  }
+  .desk-notes-count {
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+    color: var(--c-brass);
+  }
+  .desk-body {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 1.2rem;
+  }
+  .desk-cover {
+    width: 3.1rem;
+    height: 4.5rem;
+    border-radius: 1px;
+    overflow: hidden;
+    box-shadow: 0 8px 18px -8px rgba(0, 0, 0, 0.75);
+    flex: 0 0 auto;
+    border: 1px solid color-mix(in srgb, var(--c-brass) 24%, transparent);
+  }
+  .desk-cover img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .desk-info {
+    min-width: 0;
+  }
+  .desk-title-row {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+  }
+  .desk-title {
+    font-family: var(--font-serif);
+    font-size: 1.05rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    color: var(--c-ink);
+  }
+  .desk-title:hover {
+    color: var(--c-brass);
+  }
+  .desk-author {
+    font-family: var(--font-serif);
+    font-size: 0.72rem;
+    color: var(--c-faint);
+  }
+  .desk-chapter {
+    margin: 0.2rem 0 0.55rem;
+    font-family: var(--font-serif);
+    font-size: 0.76rem;
+    color: var(--c-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .desk-progress {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    max-width: 24rem;
+  }
+  .desk-progress__bar {
+    flex: 1;
+    height: 3px;
+    background: color-mix(in srgb, var(--c-line) 90%, transparent);
+    border-radius: 99px;
+    overflow: hidden;
+  }
+  .desk-progress__fill {
+    display: block;
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--c-brass-soft), var(--c-brass));
+    border-radius: 99px;
+    transition: width 320ms ease;
+  }
+  .desk-progress__pct {
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+    color: var(--c-brass);
+    min-width: 2.2rem;
+  }
+  .desk-recent {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.45rem 0.75rem;
+    margin-top: 0.9rem;
+    padding-top: 0.75rem;
+    border-top: 1px dashed color-mix(in srgb, var(--c-line) 75%, transparent);
+  }
+  .desk-recent[hidden] {
+    display: none;
+  }
+  .desk-recent__label {
+    font-family: var(--font-mono);
+    font-size: 0.55rem;
+    letter-spacing: 0.14em;
+    color: var(--c-faint);
+  }
+  .desk-recent__list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+  .desk-recent__list :global(a) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.2rem 0.55rem;
+    border: 1px solid var(--c-line);
+    border-radius: 2px;
+    font-family: var(--font-serif);
+    font-size: 0.7rem;
+    color: var(--c-muted);
+    background: color-mix(in srgb, var(--c-paper) 45%, transparent);
+    transition:
+      color 160ms ease,
+      border-color 160ms ease;
+  }
+  .desk-recent__list :global(a:hover) {
+    color: var(--c-brass);
+    border-color: color-mix(in srgb, var(--c-brass) 45%, transparent);
+  }
+  .desk-recent__list :global(span) {
+    font-family: var(--font-mono);
+    font-size: 0.54rem;
+    color: var(--c-faint);
+  }
+
+  @media (max-width: 680px) {
+    .desk-card {
+      padding: 1rem;
+    }
+    .desk-body {
+      grid-template-columns: auto 1fr;
+    }
+    .desk-actions {
+      grid-column: 1 / -1;
+    }
+    .desk-actions .btn {
+      width: 100%;
+    }
+  }
+</style>
+
+<script>
+  import {
+    getRecentReadings,
+    getBookPercent,
+    loadStore,
+    STATE_EVENT,
+  } from "../lib/reading-state";
+
+  const desk = document.querySelector<HTMLElement>("[data-reading-desk]");
+  const coverLink = document.querySelector<HTMLAnchorElement>("[data-desk-link-cover]");
+  const coverImg = document.querySelector<HTMLImageElement>("[data-desk-cover]");
+  const titleEl = document.querySelector<HTMLAnchorElement>("[data-desk-title]");
+  const authorEl = document.querySelector<HTMLElement>("[data-desk-author]");
+  const chapterEl = document.querySelector<HTMLElement>("[data-desk-chapter]");
+  const fillEl = document.querySelector<HTMLElement>("[data-desk-fill]");
+  const pctEl = document.querySelector<HTMLElement>("[data-desk-pct]");
+  const ctaEl = document.querySelector<HTMLAnchorElement>("[data-desk-cta]");
+  const recentWrap = document.querySelector<HTMLElement>("[data-desk-recent]");
+  const recentList = document.querySelector<HTMLElement>("[data-desk-recent-list]");
+  const notesCountEl = document.querySelector<HTMLElement>("[data-desk-notes-count]");
+
+  const renderDesk = () => {
+    if (!desk) return;
+    const recent = getRecentReadings(4);
+    const store = loadStore();
+    const totalNotes = store.bookmarks.length + store.excerpts.length;
+    if (notesCountEl) notesCountEl.textContent = String(totalNotes);
+
+    if (recent.length === 0) {
+      desk.hidden = true;
+      return;
+    }
+
+    const latest = recent[0];
+    const pct = getBookPercent(latest);
+    desk.hidden = false;
+
+    if (coverLink) coverLink.href = latest.href;
+    if (coverImg) {
+      coverImg.src = latest.cover || `/covers/${latest.bookSlug}.svg`;
+      coverImg.alt = `${latest.bookTitle} 封面`;
+    }
+    if (titleEl) {
+      titleEl.textContent = latest.bookTitle;
+      titleEl.href = `/book/${latest.bookSlug}`;
+    }
+    if (authorEl) authorEl.textContent = latest.author;
+    if (chapterEl) {
+      if (latest.format === "pdf") {
+        chapterEl.textContent = `PDF · 第 ${latest.pdfPage ?? 1} / ${latest.pdfTotalPages ?? "—"} 页`;
+      } else {
+        const idx = latest.chapterIndex ? `第 ${String(latest.chapterIndex).padStart(2, "0")} 篇 · ` : "";
+        chapterEl.textContent = `${idx}${latest.chapterTitle ?? "上次读到这里"}`;
+      }
+    }
+    if (fillEl) fillEl.style.width = `${Math.max(4, pct)}%`;
+    if (pctEl) pctEl.textContent = `${pct}%`;
+    if (ctaEl) ctaEl.href = latest.href;
+
+    const others = recent.slice(1);
+    if (recentWrap && recentList) {
+      if (others.length > 0) {
+        recentWrap.hidden = false;
+        recentList.innerHTML = others
+          .map((item) => {
+            const p = getBookPercent(item);
+            return `<a href="${item.href}">${item.bookTitle}<span>${p}%</span></a>`;
+          })
+          .join("");
+      } else {
+        recentWrap.hidden = true;
+      }
+    }
+  };
+
+  renderDesk();
+  window.addEventListener(STATE_EVENT, renderDesk);
+</script>

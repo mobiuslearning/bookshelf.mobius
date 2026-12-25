@@ -8,6 +8,29 @@ import {
 } from "../lib/library";
 import { categoryMap } from "../data/site";
 
+function extractHeadings(body = ""): string[] {
+  const matches = body.matchAll(/^#{2,3}\s+(.+)$/gm);
+  const out: string[] = [];
+  for (const m of matches) {
+    const clean = m[1].replace(/[*_`\[\]()]/g, "").trim();
+    if (clean) out.push(clean);
+  }
+  return out;
+}
+
+function stripMarkdown(body = ""): string {
+  return body
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/`[^`]*`/g, " ")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/^>\s?/gm, "")
+    .replace(/[*_~|>-]{2,}/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 export const GET: APIRoute = async () => {
   const books = await getBooks();
   const chapters = await getChapters();
@@ -30,6 +53,7 @@ export const GET: APIRoute = async () => {
     .map((chapter) => {
       const book = bookMap.get(chapter.data.book);
       if (!book) return null;
+      const body = chapter.body ?? "";
       return {
         type: "chapter" as const,
         title: chapter.data.title,
@@ -37,6 +61,8 @@ export const GET: APIRoute = async () => {
         category: book.data.category,
         categoryLabel: categoryMap[book.data.category].label,
         summary: chapter.data.summary ?? "",
+        headings: extractHeadings(body),
+        content: stripMarkdown(body).slice(0, 2400),
         bookTitle: book.data.title,
         href: readHref(book, chapter),
         order: chapter.data.order,

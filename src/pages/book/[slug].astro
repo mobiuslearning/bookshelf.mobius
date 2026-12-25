@@ -11,6 +11,7 @@ import {
   statusLabel,
   formatDuration,
   coverFor,
+  chapterSlug,
   type Book,
 } from "../../lib/library";
 import { categoryMeta } from "../../lib/library";
@@ -160,9 +161,9 @@ const breadcrumb = [
             </div>
           </dl>
 
-          <div class="book-actions">
-            <a class="btn btn--brass" href={primaryHref}>
-              {primaryLabel}
+          <div class="book-actions" data-book-actions data-book-slug={book.data.slug}>
+            <a class="btn btn--brass" href={primaryHref} data-book-primary-cta>
+              <span data-book-primary-label>{primaryLabel}</span>
               <Icon name="arrow-right" size={15} />
             </a>
             {book.data.file && (
@@ -177,6 +178,13 @@ const breadcrumb = [
                 <Icon name="external" size={13} />
               </a>
             )}
+          </div>
+
+          <div class="book-progress-strip" data-book-progress hidden>
+            <div class="book-progress-strip__bar" aria-hidden="true">
+              <span data-book-progress-fill></span>
+            </div>
+            <span class="book-progress-strip__text" data-book-progress-text></span>
           </div>
 
           {book.data.note && (
@@ -217,7 +225,7 @@ const breadcrumb = [
           {chapters.length > 0 ? (
             <ol class="contents-list">
               {chapters.map((chapter, index) => (
-                <li>
+                <li data-toc-chapter={chapterSlug(chapter)}>
                   <a href={readHref(book, chapter)}>
                     <span class="contents-number">{String(index + 1).padStart(2, "0")}</span>
                     <span class="contents-text">
@@ -1009,4 +1017,81 @@ const breadcrumb = [
       margin-left: 0;
     }
   }
+
+  .book-progress-strip {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-top: 1.15rem;
+    max-width: 24rem;
+  }
+  .book-progress-strip[hidden] {
+    display: none;
+  }
+  .book-progress-strip__bar {
+    flex: 1;
+    height: 3px;
+    border-radius: 99px;
+    background: color-mix(in srgb, var(--c-line) 90%, transparent);
+    overflow: hidden;
+  }
+  .book-progress-strip__bar span {
+    display: block;
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--c-brass-soft), var(--c-brass));
+    border-radius: 99px;
+  }
+  .book-progress-strip__text {
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+    letter-spacing: 0.06em;
+    color: var(--c-brass);
+    white-space: nowrap;
+  }
+  .contents-list li.is-read .contents-number::after {
+    content: " ✓";
+    color: var(--c-brass);
+    font-size: 0.62rem;
+  }
 </style>
+
+<script>
+  import { getBookProgress, getBookPercent } from "../../lib/reading-state";
+
+  const actions = document.querySelector<HTMLElement>("[data-book-actions]");
+  const slug = actions?.dataset.bookSlug ?? "";
+  if (slug) {
+    const progress = getBookProgress(slug);
+    if (progress) {
+      const pct = getBookPercent(progress);
+      const cta = document.querySelector<HTMLAnchorElement>("[data-book-primary-cta]");
+      const label = document.querySelector<HTMLElement>("[data-book-primary-label]");
+      const strip = document.querySelector<HTMLElement>("[data-book-progress]");
+      const fill = document.querySelector<HTMLElement>("[data-book-progress-fill]");
+      const text = document.querySelector<HTMLElement>("[data-book-progress-text]");
+
+      if (cta && label && progress.href) {
+        cta.href = progress.href;
+        if (progress.format === "pdf") {
+          label.textContent = `继续翻阅 · 第 ${progress.pdfPage ?? 1} 页`;
+        } else if (progress.chapterIndex) {
+          label.textContent = `继续阅读 · 第 ${String(progress.chapterIndex).padStart(2, "0")} 篇`;
+        } else {
+          label.textContent = "继续阅读";
+        }
+      }
+      if (strip && fill && text) {
+        strip.hidden = false;
+        fill.style.width = `${Math.max(4, pct)}%`;
+        text.textContent = pct >= 100 ? "已读完" : `已读 ${pct}%`;
+      }
+      if (progress.completedChapters?.length) {
+        const done = new Set(progress.completedChapters);
+        document.querySelectorAll<HTMLElement>("[data-toc-chapter]").forEach((li) => {
+          if (done.has(li.dataset.tocChapter || "")) li.classList.add("is-read");
+        });
+      }
+    }
+  }
+</script>

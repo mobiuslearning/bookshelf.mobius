@@ -246,6 +246,29 @@ function ownCover(book) {
 function trendingCover(book) {
   const blue = book.accent || "#2f4a6d";
   const red = "#b04a35";
+  const titleChars = [...(book.title || "")];
+  const isDefaultGuide = book.slug === "gao-xing-jia-bi-ren-sheng-zhi-nan";
+  const line1 = isDefaultGuide
+    ? "高性价比"
+    : titleChars.slice(0, Math.ceil(titleChars.length / 2)).join("");
+  const line2 = isDefaultGuide
+    ? "人生指南"
+    : titleChars.slice(Math.ceil(titleChars.length / 2)).join("");
+  const titleSize = Math.max(line1.length, line2.length) > 5 ? 66 : 86;
+  const lineStep = Math.round(titleSize * 1.18);
+  const yearLabel = book.year ? `NOW · ${esc(book.year)}` : "NOW · 2026";
+  const subtitle = book.subtitle || book.description || "";
+  const subLines = isDefaultGuide
+    ? ["用最少的钱、时间和精力", "换回最多的寿命、金钱和自由"]
+    : [subtitle.slice(0, 16), subtitle.slice(16, 32)].filter(Boolean);
+  const pills = isDefaultGuide
+    ? ["765 条建议", "31 节 · 全文", "CC BY 4.0"]
+    : [
+        book.readingTime || "站内可读",
+        book.license?.name || "当下热门",
+        book.year ? `${book.year}` : "精选",
+      ];
+
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${P}" height="${H}" viewBox="0 0 ${P} ${H}">
   <defs>
     <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1">
@@ -264,33 +287,37 @@ function trendingCover(book) {
   </defs>
   <rect width="${P}" height="${H}" fill="url(#paper)"/>
   <rect width="${P}" height="${H}" filter="url(#grain)" opacity="0.6"/>
-  <rect x="0" y="0" width="${P}" height="96" fill="${blue}"/>
-  <text x="44" y="60" font-family="'Cormorant Garamond',Georgia,serif" font-size="17" letter-spacing="5" fill="#f2e8d4">NOW · 2026</text>
-  <text x="556" y="60" text-anchor="end" font-family="'Songti SC','Noto Serif SC',serif" font-size="15" fill="#f2e8d4" opacity="0.8">新书上架</text>
-  <g transform="translate(48 138)">
-    <text font-family="'Songti SC','Noto Serif SC',serif" font-size="92" font-weight="700" fill="${blue}">
-      <tspan x="0" y="0">高性价比</tspan>
-      <tspan x="0" y="106">人生指南</tspan>
+  <rect x="0" y="0" width="${P}" height="92" fill="url(#blue)"/>
+  <text x="44" y="56" font-family="'Cormorant Garamond',Georgia,serif" font-size="17" letter-spacing="5" fill="#f2e8d4">${yearLabel}</text>
+  <text x="556" y="56" text-anchor="end" font-family="'Songti SC','Noto Serif SC',serif" font-size="15" fill="#f2e8d4" opacity="0.84">新书上架</text>
+  <g transform="translate(48 202)">
+    <text font-family="'Songti SC','Noto Serif SC',serif" font-size="${titleSize}" font-weight="700" fill="${blue}" letter-spacing="2">
+      <tspan x="0" y="0">${esc(line1)}</tspan>
+      ${line2 ? `<tspan x="0" y="${lineStep}">${esc(line2)}</tspan>` : ""}
     </text>
   </g>
-  <rect x="48" y="300" width="88" height="5" fill="${red}"/>
-  <text x="48" y="352" font-family="'Songti SC','Noto Serif SC',serif" font-size="20" fill="${mix(blue, "#000000", 0.1)}">用最少的钱、时间和精力</text>
-  <text x="48" y="386" font-family="'Songti SC','Noto Serif SC',serif" font-size="20" fill="${mix(blue, "#000000", 0.1)}">换回最多的寿命、金钱和自由</text>
+  <rect x="48" y="344" width="88" height="5" fill="${red}"/>
+  ${subLines
+    .map(
+      (line, idx) =>
+        `<text x="48" y="${392 + idx * 34}" font-family="'Songti SC','Noto Serif SC',serif" font-size="20" fill="${mix(blue, "#000000", 0.12)}">${esc(line)}</text>`,
+    )
+    .join("\n  ")}
   <g font-family="'IBM Plex Mono','Songti SC',monospace" font-size="13" fill="${blue}">
-    <rect x="48" y="444" width="142" height="34" rx="17" fill="none" stroke="${blue}" stroke-width="1" opacity="0.45"/>
-    <text x="119" y="466" text-anchor="middle">765 条建议</text>
-    <rect x="204" y="444" width="150" height="34" rx="17" fill="none" stroke="${blue}" stroke-width="1" opacity="0.45"/>
-    <text x="279" y="466" text-anchor="middle">31 节 · 全文</text>
-    <rect x="368" y="444" width="132" height="34" rx="17" fill="none" stroke="${blue}" stroke-width="1" opacity="0.45"/>
-    <text x="434" y="466" text-anchor="middle">CC BY 4.0</text>
+    <rect x="48" y="470" width="142" height="34" rx="17" fill="none" stroke="${blue}" stroke-width="1" opacity="0.45"/>
+    <text x="119" y="492" text-anchor="middle">${esc(pills[0] || "")}</text>
+    <rect x="204" y="470" width="150" height="34" rx="17" fill="none" stroke="${blue}" stroke-width="1" opacity="0.45"/>
+    <text x="279" y="492" text-anchor="middle">${esc(pills[1] || "")}</text>
+    <rect x="368" y="470" width="132" height="34" rx="17" fill="none" stroke="${blue}" stroke-width="1" opacity="0.45"/>
+    <text x="434" y="492" text-anchor="middle">${esc(pills[2] || "")}</text>
   </g>
-  <g transform="translate(48 560)">
-    <rect width="504" height="150" fill="${blue}"/>
-    <text x="26" y="46" font-family="'Songti SC','Noto Serif SC',serif" font-size="18" fill="#f2e8d4" opacity="0.75">一本可以随时翻查的</text>
+  <g transform="translate(48 566)">
+    <rect width="504" height="150" fill="url(#blue)"/>
+    <text x="26" y="46" font-family="'Songti SC','Noto Serif SC',serif" font-size="18" fill="#f2e8d4" opacity="0.78">一本可以随时翻查的</text>
     <text x="26" y="86" font-family="'Songti SC','Noto Serif SC',serif" font-size="34" font-weight="600" fill="#f2e8d4">日常决策手册</text>
-    <text x="26" y="120" font-family="'Cormorant Garamond',Georgia,serif" font-size="13" letter-spacing="3" fill="#f2e8d4" opacity="0.7">A FIELD GUIDE TO A BETTER LIFE</text>
+    <text x="26" y="120" font-family="'Cormorant Garamond',Georgia,serif" font-size="13" letter-spacing="3" fill="#f2e8d4" opacity="0.72">A FIELD GUIDE TO A BETTER LIFE</text>
   </g>
-  <text x="48" y="790" font-family="'Songti SC','Noto Serif SC',serif" font-size="17" fill="${blue}">eternity4719 著</text>
+  <text x="48" y="790" font-family="'Songti SC','Noto Serif SC',serif" font-size="17" fill="${blue}">${esc(book.author || "")} 著</text>
   <text x="48" y="824" font-family="'Cormorant Garamond',Georgia,serif" font-size="13" letter-spacing="4" fill="${blue}" opacity="0.65">THE WOODEN SHELF · 木間書齋</text>
   <g transform="translate(512 782)">
     <rect x="-30" y="-30" width="60" height="60" fill="${red}"/>

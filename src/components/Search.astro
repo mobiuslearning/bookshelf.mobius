@@ -23,7 +23,11 @@ import Icon from "./Icon.astro";
     </div>
 
     <div class="search-meta">
-      <span class="eyebrow">CARD CATALOGUE</span>
+      <div class="search-tabs" role="group" aria-label="筛选结果类型">
+        <button type="button" class="search-tab is-active" data-search-filter="all">全部</button>
+        <button type="button" class="search-tab" data-search-filter="book">书籍</button>
+        <button type="button" class="search-tab" data-search-filter="chapter">篇章与全文</button>
+      </div>
       <span class="search-count" data-search-count>输入关键词，开始翻卡片</span>
     </div>
 
@@ -139,9 +143,36 @@ import Icon from "./Icon.astro";
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
-    padding: 0.7rem 1.4rem;
+    padding: 0.55rem 1.35rem;
     border-bottom: 1px solid color-mix(in srgb, var(--c-line) 62%, transparent);
     background: color-mix(in srgb, var(--c-paper) 42%, transparent);
+  }
+  .search-tabs {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+  .search-tab {
+    padding: 0.22rem 0.55rem;
+    border: 1px solid transparent;
+    border-radius: 2px;
+    background: transparent;
+    color: var(--c-faint);
+    font-family: var(--font-serif);
+    font-size: 0.68rem;
+    cursor: pointer;
+    transition:
+      color 160ms ease,
+      border-color 160ms ease,
+      background-color 160ms ease;
+  }
+  .search-tab:hover {
+    color: var(--c-ink);
+  }
+  .search-tab.is-active {
+    color: var(--c-brass);
+    border-color: color-mix(in srgb, var(--c-brass) 35%, transparent);
+    background: color-mix(in srgb, var(--c-brass) 10%, transparent);
   }
   .search-count {
     font-family: var(--font-mono);
@@ -335,6 +366,8 @@ import Icon from "./Icon.astro";
     categoryLabel?: string;
     description?: string;
     summary?: string;
+    headings?: string[];
+    content?: string;
     tags?: string[];
     href: string;
     cover?: string;
@@ -346,11 +379,13 @@ import Icon from "./Icon.astro";
   const input = document.querySelector<HTMLInputElement>("[data-search-input]");
   const resultsEl = document.querySelector<HTMLElement>("[data-search-results]");
   const countEl = document.querySelector<HTMLElement>("[data-search-count]");
+  const filterTabs = document.querySelectorAll<HTMLButtonElement>("[data-search-filter]");
 
   let items: SearchItem[] = [];
   let loading: Promise<void> | null = null;
   let activeIndex = -1;
   let renderedItems: SearchItem[] = [];
+  let typeFilter: "all" | "book" | "chapter" = "all";
 
   const escapeHtml = (value = "") =>
     value
@@ -364,6 +399,28 @@ import Icon from "./Icon.astro";
     if (!query) return safe;
     const escapedQuery = escapeHtml(query).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     return safe.replace(new RegExp(`(${escapedQuery})`, "gi"), "<mark>$1</mark>");
+  };
+
+  const snippetFor = (item: SearchItem, rawQuery: string) => {
+    const q = rawQuery.trim().toLowerCase();
+    const fallback = (item.summary || item.description || "").slice(0, 80);
+    if (!q) return fallback;
+    if (item.headings?.length) {
+      const hitHeading = item.headings.find((h) => h.toLowerCase().includes(q));
+      if (hitHeading) return `小节 · ${hitHeading}`;
+    }
+    const content = item.content ?? "";
+    if (content) {
+      const idx = content.toLowerCase().indexOf(q);
+      if (idx >= 0) {
+        const start = Math.max(0, idx - 22);
+        const end = Math.min(content.length, idx + q.length + 52);
+        const prefix = start > 0 ? "…" : "";
+        const suffix = end < content.length ? "…" : "";
+        return `${prefix}${content.slice(start, end)}${suffix}`;
+      }
+    }
+    return fallback;
   };
 
   const loadIndex = () => {
@@ -389,35 +446,43 @@ import Icon from "./Icon.astro";
     const title = item.title.toLowerCase();
     const author = (item.author ?? "").toLowerCase();
     const tags = (item.tags ?? []).join(" ").toLowerCase();
+    const headings = (item.headings ?? []).join(" ").toLowerCase();
     const body = `${item.description ?? ""} ${item.summary ?? ""}`.toLowerCase();
+    const content = (item.content ?? "").toLowerCase();
     const bookTitle = (item.bookTitle ?? "").toLowerCase();
     if (title === query) return 0;
     if (title.startsWith(query)) return 1;
     if (title.includes(query)) return 2;
-    if (bookTitle.includes(query)) return 3;
-    if (author.includes(query)) return 4;
-    if (tags.includes(query)) return 5;
-    if (body.includes(query)) return 6;
+    if (headings.includes(query)) return 3;
+    if (bookTitle.includes(query)) return 4;
+    if (author.includes(query)) return 5;
+    if (tags.includes(query)) return 6;
+    if (body.includes(query)) return 7;
+    if (content.includes(query)) return 8;
     return -1;
   };
 
   const render = (query: string) => {
     const normalized = query.trim().toLowerCase();
-    let found = items
+    const scoped =
+      typeFilter === "all" ? items : items.filter((item) => item.type === typeFilter);
+
+    let found = scoped
       .map((item) => ({ item, rank: score(item, normalized) }))
       .filter((entry) => entry.rank >= 0)
       .sort((a, b) => {
-        if (a.item.type !== b.item.type) return a.item.type === "book" ? -1 : 1;
         if (a.rank !== b.rank) return a.rank - b.rank;
+        if (a.item.type !== b.item.type) return a.item.type === "book" ? -1 : 1;
         return (a.item.order ?? 99) - (b.item.order ?? 99);
       })
-      .slice(0, 14)
+      .slice(0, 18)
       .map((entry) => entry.item);
 
-    // With an empty query, show a curated handful of books rather than all
-    // 49 chapters. With a query, show matches from both shelves and chapters.
     if (!normalized) {
-      found = items.filter((item) => item.type === "book").slice(0, 12);
+      found =
+        typeFilter === "chapter"
+          ? scoped.slice(0, 12)
+          : scoped.filter((item) => item.type === "book").slice(0, 12);
     }
 
     renderedItems = found;
@@ -426,7 +491,7 @@ import Icon from "./Icon.astro";
       ? found.length > 0
         ? `找到 ${found.length} 张卡片`
         : "没有找到匹配的卡片"
-      : "输入关键词，开始翻卡片";
+      : "输入关键词，支持全文检索";
 
     if (found.length === 0) {
       resultsEl!.innerHTML = `<div class="search-empty"><strong>没有找到「${escapeHtml(query.trim())}」</strong>换一个词试试，或从书架分类里慢慢找。</div>`;
@@ -438,7 +503,7 @@ import Icon from "./Icon.astro";
     found.forEach((item, index) => {
       if (item.type !== lastType) {
         lastType = item.type;
-        html += `<div class="search-group-label">${item.type === "book" ? "书" : "篇章"}</div>`;
+        html += `<div class="search-group-label">${item.type === "book" ? "书" : "篇章与正文"}</div>`;
       }
       const meta =
         item.type === "book"
@@ -448,13 +513,14 @@ import Icon from "./Icon.astro";
         item.type === "book" && item.cover
           ? `<span class="search-result__thumb"><img src="${escapeHtml(item.cover)}" alt="" loading="lazy" /></span>`
           : `<span class="search-result__chapter">${item.order ? String(item.order).padStart(2, "0") : "篇"}</span>`;
+      const descSnippet = snippetFor(item, query);
       html += `
         <a class="search-result" href="${escapeHtml(item.href)}" data-search-result data-index="${index}">
           ${thumb}
           <span class="search-result__body">
             <span class="search-result__eyebrow">${escapeHtml(meta)}</span>
             <span class="search-result__title">${highlight(item.title, query.trim())}</span>
-            <span class="search-result__desc">${highlight((item.summary || item.description || "").slice(0, 76), query.trim())}</span>
+            <span class="search-result__desc">${highlight(descSnippet, query.trim())}</span>
           </span>
           <span class="search-result__arrow">↗</span>
         </a>`;
@@ -481,6 +547,15 @@ import Icon from "./Icon.astro";
   const close = () => {
     if (dialog?.open) dialog.close();
   };
+
+  filterTabs.forEach((tab) => {
+    tab.addEventListener("click", () => {
+      typeFilter = (tab.dataset.searchFilter as "all" | "book" | "chapter") || "all";
+      filterTabs.forEach((t) => t.classList.toggle("is-active", t === tab));
+      render(input?.value ?? "");
+      input?.focus();
+    });
+  });
 
   document.querySelectorAll("[data-search-open]").forEach((button) => {
     button.addEventListener("click", () => void open());
@@ -526,6 +601,23 @@ import Icon from "./Icon.astro";
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
       event.preventDefault();
       void open();
+      return;
+    }
+    const target = event.target as HTMLElement | null;
+    if (
+      event.key === "/" &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      !event.altKey &&
+      !dialog?.open &&
+      (!target || !target.matches("input, textarea, select, [contenteditable]"))
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
+      window.requestAnimationFrame(() => {
+        if (input) input.value = "";
+        void open();
+      });
     }
   });
 </script>

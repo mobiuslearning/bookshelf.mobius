@@ -91,9 +91,19 @@ const description = chapter.data.summary ?? book.data.description;
           <button type="button" data-font-size="1" aria-label="放大字号 A+">A+</button>
         </div>
 
+        <button class="reader-tool-btn" type="button" data-font-family-toggle aria-label="切换宋体与黑体" title="切换字体">
+          <span data-font-family-label>宋体</span>
+        </button>
+
         <button class="reader-theme" type="button" data-reader-theme-toggle aria-label="切换纸页与夜读">
           <span class="reader-theme__paper"><Icon name="sun" size={15} /> 纸页</span>
           <span class="reader-theme__night"><Icon name="moon" size={15} /> 夜读</span>
+        </button>
+
+        <button class="reader-tool-btn reader-focus-btn" type="button" data-focus-toggle aria-label="切换专注模式" aria-pressed="false" title="专注模式 (F)">
+          <span class="focus-icon-enter"><Icon name="maximize" size={14} /></span>
+          <span class="focus-icon-exit"><Icon name="minimize" size={14} /></span>
+          <span class="focus-label">专注</span>
         </button>
 
         <a class="reader-toc-link" href="#toc">目录</a>
@@ -127,7 +137,7 @@ const description = chapter.data.summary ?? book.data.description;
           {chapters.map((item, index) => {
             const isCurrent = item.id === chapter.id;
             return (
-              <li class:list={{ "is-current": isCurrent }}>
+              <li class:list={{ "is-current": isCurrent }} data-toc-chapter={chapterSlug(item)}>
                 <a href={readHref(book, item)} aria-current={isCurrent ? "page" : undefined}>
                   <span class="reader-toc__num">{String(index + 1).padStart(2, "0")}</span>
                   <span class="reader-toc__title">{item.data.title}</span>
@@ -167,7 +177,7 @@ const description = chapter.data.summary ?? book.data.description;
         </summary>
         <ol>
           {chapters.map((item, index) => (
-            <li class:list={{ "is-current": item.id === chapter.id }}>
+            <li class:list={{ "is-current": item.id === chapter.id }} data-toc-chapter={chapterSlug(item)}>
               <a href={readHref(book, item)} aria-current={item.id === chapter.id ? "page" : undefined}>
                 <span>{String(index + 1).padStart(2, "0")}</span>
                 {item.data.title}
@@ -177,8 +187,29 @@ const description = chapter.data.summary ?? book.data.description;
         </ol>
       </details>
 
-      <article class="reader-paper panel-paper" id="chapter-content">
-        <span class="paper-ribbon" aria-hidden="true"></span>
+      <article
+        class="reader-paper panel-paper"
+        id="chapter-content"
+        data-book-slug={book.data.slug}
+        data-book-title={book.data.title}
+        data-book-author={book.data.author}
+        data-book-cover={coverFor(book)}
+        data-chapter-slug={chapterSlug(chapter)}
+        data-chapter-title={title}
+        data-chapter-index={String(currentIndex + 1)}
+        data-total-chapters={String(chapters.length)}
+        data-chapter-href={readHref(book, chapter)}
+      >
+        <button
+          type="button"
+          class="paper-ribbon"
+          data-bookmark-ribbon
+          aria-label="折角收藏当前篇章"
+          aria-pressed="false"
+          title="点击折角收藏 (B)"
+        >
+          <span class="paper-ribbon__hint">折角</span>
+        </button>
         <header class="chapter-head">
           <p class="eyebrow">
             <span>{meta.labelEn}</span>
@@ -278,9 +309,35 @@ const description = chapter.data.summary ?? book.data.description;
       </div>
     </div>
   </div>
+
+  <div class="selection-popover" data-selection-popover hidden role="toolbar" aria-label="划词操作">
+    <button type="button" data-save-excerpt>
+      <Icon name="bookmark" size={13} />
+      <span>收入书摘</span>
+    </button>
+    <span class="selection-popover__sep" aria-hidden="true"></span>
+    <button type="button" data-copy-quote>
+      <Icon name="copy" size={13} />
+      <span>复制引用</span>
+    </button>
+  </div>
+
+  <div class="reader-toast" data-reader-toast aria-live="polite" hidden></div>
+
+  <button type="button" class="reader-top-fab" data-reader-top-fab hidden aria-label="回到顶部">
+    <Icon name="arrow-up" size={16} />
+  </button>
 </BaseLayout>
 
 <script>
+  import {
+    recordReadingProgress,
+    getBookProgress,
+    isBookmarked,
+    toggleBookmark,
+    addExcerpt,
+  } from "../../../lib/reading-state";
+
   const root = document.documentElement;
   const steps = [0.95, 1.06, 1.17, 1.28, 1.4];
   const valueEl = document.querySelector<HTMLElement>("[data-font-value]");
@@ -317,6 +374,57 @@ const description = chapter.data.summary ?? book.data.description;
     });
   });
 
+  // Toast helper.
+  const toastEl = document.querySelector<HTMLElement>("[data-reader-toast]");
+  let toastTimer = 0;
+  const showToast = (msg: string) => {
+    if (!toastEl) return;
+    toastEl.textContent = msg;
+    toastEl.hidden = false;
+    toastEl.classList.add("is-visible");
+    window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => {
+      toastEl.classList.remove("is-visible");
+      window.setTimeout(() => {
+        if (!toastEl.classList.contains("is-visible")) toastEl.hidden = true;
+      }, 220);
+    }, 2400);
+  };
+
+  // Font family toggle (宋体 / 黑体).
+  const fontFamilyBtn = document.querySelector<HTMLButtonElement>("[data-font-family-toggle]");
+  const fontFamilyLabel = document.querySelector<HTMLElement>("[data-font-family-label]");
+  const applyFontFamily = (mode: "serif" | "sans", persist = false) => {
+    root.dataset.readerFont = mode;
+    if (fontFamilyLabel) fontFamilyLabel.textContent = mode === "sans" ? "黑体" : "宋体";
+    if (persist) {
+      try {
+        localStorage.setItem("reader-font", mode);
+      } catch {}
+    }
+  };
+  try {
+    const savedFont = localStorage.getItem("reader-font");
+    if (savedFont === "sans") applyFontFamily("sans", false);
+  } catch {}
+  fontFamilyBtn?.addEventListener("click", () => {
+    const next = root.dataset.readerFont === "sans" ? "serif" : "sans";
+    applyFontFamily(next, true);
+    showToast(next === "sans" ? "已切换为黑体" : "已切换为宋体");
+  });
+
+  // Focus / Zen reading mode.
+  const focusBtn = document.querySelector<HTMLButtonElement>("[data-focus-toggle]");
+  const setFocusMode = (on: boolean) => {
+    document.body.classList.toggle("is-focus-mode", on);
+    focusBtn?.setAttribute("aria-pressed", String(on));
+  };
+  focusBtn?.addEventListener("click", () => {
+    const next = !document.body.classList.contains("is-focus-mode");
+    setFocusMode(next);
+    showToast(next ? "已进入专注模式（按 Esc 退出）" : "已退出专注模式");
+  });
+
   // Paper / night reading mode.
   const themeButton = document.querySelector<HTMLElement>("[data-reader-theme-toggle]");
   const syncThemeButton = () => {
@@ -334,9 +442,75 @@ const description = chapter.data.summary ?? book.data.description;
     syncThemeButton();
   });
 
-  // Reading progress.
+  // Reading progress + localStorage persistence + completed chapters in TOC.
   const article = document.getElementById("chapter-content");
   const fill = document.querySelector<HTMLElement>("[data-progress]");
+  const topFab = document.querySelector<HTMLButtonElement>("[data-reader-top-fab]");
+  const bookSlug = article?.dataset.bookSlug ?? "";
+  const bookTitle = article?.dataset.bookTitle ?? "";
+  const bookAuthor = article?.dataset.bookAuthor ?? "";
+  const bookCover = article?.dataset.bookCover ?? "";
+  const currentChapterSlug = article?.dataset.chapterSlug ?? "";
+  const currentChapterTitle = article?.dataset.chapterTitle ?? "";
+  const chapterIndex = Number(article?.dataset.chapterIndex ?? "1");
+  const totalChapters = Number(article?.dataset.totalChapters ?? "1");
+  const chapterHref = article?.dataset.chapterHref ?? window.location.pathname;
+
+  const markCompletedInToc = (completed: string[] = []) => {
+    const set = new Set(completed);
+    document.querySelectorAll<HTMLElement>("[data-toc-chapter]").forEach((li) => {
+      li.classList.toggle("is-read", set.has(li.dataset.tocChapter || ""));
+    });
+  };
+
+  let lastRatio = 0;
+  let saveTimer = 0;
+
+  const persistProgress = (ratio: number) => {
+    if (!bookSlug) return;
+    const store = recordReadingProgress({
+      bookSlug,
+      bookTitle,
+      author: bookAuthor,
+      cover: bookCover,
+      format: "markdown",
+      href: chapterHref,
+      chapterSlug: currentChapterSlug,
+      chapterTitle: currentChapterTitle,
+      chapterIndex,
+      totalChapters,
+      scrollRatio: Number(ratio.toFixed(3)),
+      markCompleted: ratio >= 0.82,
+    });
+    markCompletedInToc(store.progress[bookSlug]?.completedChapters);
+  };
+
+  // Restore scroll position if returning to the same chapter (and no hash anchor).
+  if (bookSlug && article) {
+    const prev = getBookProgress(bookSlug);
+    markCompletedInToc(prev?.completedChapters);
+    if (
+      !window.location.hash &&
+      prev &&
+      prev.chapterSlug === currentChapterSlug &&
+      prev.scrollRatio &&
+      prev.scrollRatio > 0.08 &&
+      prev.scrollRatio < 0.96
+    ) {
+      window.setTimeout(() => {
+        const rect = article.getBoundingClientRect();
+        const total = rect.height - window.innerHeight * 0.35;
+        if (total > 200) {
+          const targetY = window.scrollY + rect.top + total * prev.scrollRatio! - window.innerHeight * 0.2;
+          window.scrollTo({ top: Math.max(0, targetY), behavior: "auto" });
+          showToast(`已回到上次阅读位置（${Math.round(prev.scrollRatio! * 100)}%）`);
+        }
+      }, 60);
+    } else {
+      persistProgress(0);
+    }
+  }
+
   let ticking = false;
   const updateProgress = () => {
     ticking = false;
@@ -344,7 +518,12 @@ const description = chapter.data.summary ?? book.data.description;
     const rect = article.getBoundingClientRect();
     const total = rect.height - window.innerHeight * 0.35;
     const passed = Math.min(Math.max(-rect.top + window.innerHeight * 0.2, 0), total);
-    fill.style.width = `${total > 0 ? (passed / total) * 100 : 0}%`;
+    const ratio = total > 0 ? Math.min(1, Math.max(0, passed / total)) : 0;
+    lastRatio = ratio;
+    fill.style.width = `${ratio * 100}%`;
+    if (topFab) topFab.hidden = window.scrollY < 560;
+    window.clearTimeout(saveTimer);
+    saveTimer = window.setTimeout(() => persistProgress(ratio), 350);
   };
   const onScroll = () => {
     if (ticking) return;
@@ -355,6 +534,112 @@ const description = chapter.data.summary ?? book.data.description;
   window.addEventListener("scroll", onScroll, { passive: true });
   window.addEventListener("resize", onScroll);
 
+  topFab?.addEventListener("click", () => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+
+  // Interactive dog-ear bookmark ribbon.
+  const ribbonBtn = document.querySelector<HTMLButtonElement>("[data-bookmark-ribbon]");
+  const syncRibbon = () => {
+    const active = bookSlug ? isBookmarked(bookSlug, currentChapterSlug) : false;
+    ribbonBtn?.classList.toggle("is-bookmarked", active);
+    ribbonBtn?.setAttribute("aria-pressed", String(active));
+    ribbonBtn?.setAttribute("aria-label", active ? "取消折角收藏" : "折角收藏当前篇章");
+  };
+  syncRibbon();
+
+  const handleToggleBookmark = () => {
+    if (!bookSlug) return;
+    const { active } = toggleBookmark({
+      bookSlug,
+      bookTitle,
+      author: bookAuthor,
+      chapterSlug: currentChapterSlug,
+      chapterTitle: currentChapterTitle,
+      href: chapterHref,
+      scrollRatio: lastRatio,
+    });
+    syncRibbon();
+    showToast(active ? "已折角收藏到「书签与摘录」" : "已取消本章折角");
+  };
+  ribbonBtn?.addEventListener("click", handleToggleBookmark);
+
+  // Text selection popover for saving excerpts or copying citations.
+  const popover = document.querySelector<HTMLElement>("[data-selection-popover]");
+  const chapterBody = document.querySelector<HTMLElement>(".chapter-body");
+  let selectedText = "";
+
+  const hidePopover = () => {
+    if (popover) popover.hidden = true;
+    selectedText = "";
+  };
+
+  const checkSelection = () => {
+    if (!popover || !chapterBody) return;
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
+      hidePopover();
+      return;
+    }
+    const text = sel.toString().trim();
+    if (text.length < 4 || text.length > 600) {
+      hidePopover();
+      return;
+    }
+    const anchorNode = sel.anchorNode;
+    if (!anchorNode || !chapterBody.contains(anchorNode)) {
+      hidePopover();
+      return;
+    }
+    const rect = sel.getRangeAt(0).getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0) {
+      hidePopover();
+      return;
+    }
+    selectedText = text;
+    popover.hidden = false;
+    const left = Math.min(
+      window.innerWidth - popover.offsetWidth / 2 - 12,
+      Math.max(popover.offsetWidth / 2 + 12, rect.left + rect.width / 2),
+    );
+    const top = Math.max(12, rect.top - popover.offsetHeight - 10);
+    popover.style.left = `${left}px`;
+    popover.style.top = `${top}px`;
+  };
+
+  document.addEventListener("mouseup", () => window.setTimeout(checkSelection, 10));
+  document.addEventListener("touchend", () => window.setTimeout(checkSelection, 60));
+  document.addEventListener("selectionchange", () => {
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed) hidePopover();
+  });
+
+  popover?.querySelector<HTMLButtonElement>("[data-save-excerpt]")?.addEventListener("click", () => {
+    if (!selectedText || !bookSlug) return;
+    const { added } = addExcerpt({
+      bookSlug,
+      bookTitle,
+      author: bookAuthor,
+      chapterTitle: currentChapterTitle,
+      href: chapterHref,
+      text: selectedText,
+    });
+    hidePopover();
+    window.getSelection()?.removeAllRanges();
+    showToast(added ? "已收入「书签与摘录」" : "这段书摘已经收过了");
+  });
+
+  popover?.querySelector<HTMLButtonElement>("[data-copy-quote]")?.addEventListener("click", () => {
+    if (!selectedText) return;
+    const citation = `「${selectedText}」\n——《${bookTitle}》· ${bookAuthor}`;
+    navigator.clipboard?.writeText(citation).then(
+      () => showToast("已复制带出处引用"),
+      () => showToast("复制失败，请手动复制"),
+    );
+    hidePopover();
+    window.getSelection()?.removeAllRanges();
+  });
+
   // Keep the current chapter visible in a long table of contents.
   const currentToc = document.querySelector<HTMLElement>(".reader-toc .is-current a");
   const toc = document.querySelector<HTMLElement>(".reader-toc");
@@ -363,14 +648,26 @@ const description = chapter.data.summary ?? book.data.description;
     toc.scrollTop = Math.max(0, top);
   }
 
-  // Arrow keys turn pages when the reader is not typing.
+  // Keyboard shortcuts when the reader is not typing.
   const previous = document.querySelector<HTMLAnchorElement>(".pager-link--prev")?.href;
   const next = document.querySelector<HTMLAnchorElement>(".pager-link--next")?.href;
   window.addEventListener("keydown", (event) => {
     const target = event.target as HTMLElement;
     if (target.matches("input, textarea, select, [contenteditable]")) return;
+    if (document.querySelector("dialog[open]")) return;
     if (event.key === "ArrowLeft" && previous) window.location.href = previous;
     if (event.key === "ArrowRight" && next) window.location.href = next;
+    if (event.key.toLowerCase() === "b" && !event.metaKey && !event.ctrlKey) {
+      event.preventDefault();
+      handleToggleBookmark();
+    }
+    if (event.key.toLowerCase() === "f" && !event.metaKey && !event.ctrlKey) {
+      event.preventDefault();
+      setFocusMode(!document.body.classList.contains("is-focus-mode"));
+    }
+    if (event.key === "Escape" && document.body.classList.contains("is-focus-mode")) {
+      setFocusMode(false);
+    }
   });
 </script>
 
@@ -1146,6 +1443,211 @@ const description = chapter.data.summary ?? book.data.description;
   @media (max-width: 400px) {
     .reader-theme {
       display: none;
+    }
+  }
+
+  /* -------------------------------------------- new reader controls */
+  .reader-tool-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    height: 1.9rem;
+    padding: 0 0.62rem;
+    border: 1px solid var(--c-line);
+    background: color-mix(in srgb, var(--c-paper) 40%, transparent);
+    color: var(--c-muted);
+    font-family: var(--font-serif);
+    font-size: 0.7rem;
+    cursor: pointer;
+    transition:
+      color 160ms ease,
+      border-color 160ms ease,
+      background-color 160ms ease;
+  }
+  .reader-tool-btn:hover {
+    color: var(--c-brass);
+    border-color: color-mix(in srgb, var(--c-brass) 45%, transparent);
+  }
+  .focus-icon-exit {
+    display: none;
+  }
+  :global(body.is-focus-mode) .focus-icon-enter {
+    display: none;
+  }
+  :global(body.is-focus-mode) .focus-icon-exit {
+    display: inline-flex;
+  }
+  :global(body.is-focus-mode) .reader-focus-btn {
+    color: var(--c-brass);
+    border-color: color-mix(in srgb, var(--c-brass) 52%, transparent);
+    background: color-mix(in srgb, var(--c-brass) 12%, transparent);
+  }
+  :global(body.is-focus-mode) .reader-aside {
+    display: none;
+  }
+  :global(body.is-focus-mode) .reader-layout {
+    grid-template-columns: minmax(0, 48rem);
+    justify-content: center;
+  }
+  :global([data-reader-font="sans"]) .chapter-body {
+    font-family: var(--font-sans);
+    letter-spacing: 0.015em;
+  }
+
+  /* Interactive ribbon bookmark */
+  button.paper-ribbon {
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 1.15rem;
+    transition:
+      height 240ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      filter 200ms ease,
+      opacity 200ms ease;
+    opacity: 0.78;
+  }
+  button.paper-ribbon:hover {
+    opacity: 1;
+    filter: brightness(1.1);
+  }
+  button.paper-ribbon.is-bookmarked {
+    height: 5.7rem;
+    opacity: 1;
+    filter: saturate(1.18) brightness(1.06);
+  }
+  .paper-ribbon__hint {
+    writing-mode: vertical-rl;
+    font-family: var(--font-serif);
+    font-size: 0.56rem;
+    letter-spacing: 0.14em;
+    color: rgba(250, 236, 212, 0.88);
+    opacity: 0;
+    transition: opacity 180ms ease;
+    pointer-events: none;
+  }
+  button.paper-ribbon:hover .paper-ribbon__hint,
+  button.paper-ribbon.is-bookmarked .paper-ribbon__hint {
+    opacity: 1;
+  }
+
+  /* Completed chapter marker in TOC */
+  .reader-toc li.is-read .reader-toc__num::after {
+    content: " ✓";
+    color: var(--c-brass);
+    font-size: 0.55rem;
+  }
+
+  /* Text selection popover */
+  .selection-popover {
+    position: fixed;
+    z-index: 120;
+    transform: translateX(-50%);
+    display: inline-flex;
+    align-items: center;
+    padding: 0.25rem;
+    border: 1px solid color-mix(in srgb, var(--c-brass) 45%, transparent);
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--c-panel) 96%, black);
+    box-shadow: 0 14px 32px -10px rgba(0, 0, 0, 0.75);
+  }
+  .selection-popover[hidden] {
+    display: none;
+  }
+  .selection-popover button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.34rem 0.65rem;
+    border: 0;
+    border-radius: 2px;
+    background: transparent;
+    color: var(--c-ink);
+    font-family: var(--font-serif);
+    font-size: 0.72rem;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color 140ms ease,
+      color 140ms ease;
+  }
+  .selection-popover button:hover {
+    background: color-mix(in srgb, var(--c-brass) 18%, transparent);
+    color: var(--c-brass);
+  }
+  .selection-popover__sep {
+    width: 1px;
+    height: 1rem;
+    background: var(--c-line);
+    margin: 0 0.1rem;
+  }
+
+  /* Reader toast */
+  .reader-toast {
+    position: fixed;
+    left: 50%;
+    bottom: 1.8rem;
+    z-index: 130;
+    transform: translate(-50%, 10px);
+    padding: 0.52rem 1rem;
+    border: 1px solid color-mix(in srgb, var(--c-brass) 40%, transparent);
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--c-panel) 95%, black);
+    color: var(--c-ink);
+    font-family: var(--font-serif);
+    font-size: 0.76rem;
+    letter-spacing: 0.05em;
+    box-shadow: 0 18px 40px -14px rgba(0, 0, 0, 0.8);
+    opacity: 0;
+    pointer-events: none;
+    transition:
+      opacity 200ms ease,
+      transform 200ms ease;
+  }
+  .reader-toast.is-visible {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+
+  /* Floating back-to-top */
+  .reader-top-fab {
+    position: fixed;
+    right: 1.5rem;
+    bottom: 1.6rem;
+    z-index: 90;
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border: 1px solid color-mix(in srgb, var(--c-brass) 38%, transparent);
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--c-panel) 90%, black);
+    color: var(--c-brass);
+    box-shadow: 0 12px 28px -10px rgba(0, 0, 0, 0.75);
+    cursor: pointer;
+    transition:
+      transform 180ms ease,
+      border-color 180ms ease;
+  }
+  .reader-top-fab[hidden] {
+    display: none;
+  }
+  .reader-top-fab:hover {
+    transform: translateY(-2px);
+    border-color: var(--c-brass);
+  }
+
+  @media (max-width: 720px) {
+    .reader-focus-btn {
+      display: none;
+    }
+    .reader-top-fab {
+      right: 1rem;
+      bottom: 1.1rem;
+      width: 2.25rem;
+      height: 2.25rem;
     }
   }
 </style>

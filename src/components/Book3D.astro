@@ -39,6 +39,7 @@ const {
 <a
   class:list={["book-obj", `book-obj--${variant}`, className]}
   href={href}
+  data-book-slug={book.data.slug}
   style={`--bw:${toCss(width)};--bh:${toCss(height)};--bd:${toCss(depth)};--ry:${tilt}deg;--rz:${lean}deg;--accent:${book.data.accent}`}
   aria-label={`${book.data.title} · ${book.data.author}`}
 >
@@ -65,6 +66,7 @@ const {
       </span>
       <span class="book-obj__top" aria-hidden="true"></span>
       <span class="book-obj__headcap" aria-hidden="true"></span>
+      <span class="book-obj__ribbon" aria-hidden="true"></span>
       {badge && <span class="book-obj__badge">{badge}</span>}
     </span>
     <span class="book-obj__shadow" aria-hidden="true"></span>
@@ -74,6 +76,7 @@ const {
     <span class="book-obj__tooltip" aria-hidden="true">
       <span class="book-obj__tooltip-title">{book.data.title}</span>
       <span class="book-obj__tooltip-meta">{book.data.author}</span>
+      <span class="book-obj__tooltip-progress" data-book-progress-label hidden></span>
     </span>
   )}
 </a>
@@ -274,6 +277,25 @@ const {
     border-radius: 1px;
   }
 
+  .book-obj__ribbon {
+    position: absolute;
+    z-index: 7;
+    top: -10px;
+    right: 18%;
+    width: 10px;
+    height: 22px;
+    background: linear-gradient(180deg, #b84b3e, #8d3126);
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%);
+    transform: translateZ(calc(var(--bd) / 2 - 2px));
+    box-shadow: 0 3px 6px rgba(0, 0, 0, 0.4);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 260ms ease, transform 300ms ease;
+  }
+  .book-obj.has-progress .book-obj__ribbon {
+    opacity: 0.94;
+  }
+
   .book-obj__badge {
     position: absolute;
     z-index: 8;
@@ -355,6 +377,19 @@ const {
     font-size: 0.62rem;
     color: var(--c-muted);
     white-space: nowrap;
+  }
+  .book-obj__tooltip-progress {
+    margin-top: 0.2rem;
+    padding-top: 0.2rem;
+    border-top: 1px solid color-mix(in srgb, var(--c-brass) 24%, transparent);
+    font-family: var(--font-mono);
+    font-size: 0.54rem;
+    letter-spacing: 0.06em;
+    color: var(--c-brass);
+    white-space: nowrap;
+  }
+  .book-obj__tooltip-progress[hidden] {
+    display: none;
   }
 
   @media (hover: hover) {

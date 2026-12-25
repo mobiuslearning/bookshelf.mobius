@@ -8,6 +8,7 @@ import { site } from "../data/site";
 import Navbar from "../components/Navbar.astro";
 import Footer from "../components/Footer.astro";
 import Search from "../components/Search.astro";
+import NotesDrawer from "../components/NotesDrawer.astro";
 
 interface Props {
   title?: string;
@@ -81,6 +82,7 @@ const socialImage = new URL(image, Astro.site ?? site.url);
     <slot />
     {!hideFooter && <Footer />}
     <Search />
+    <NotesDrawer />
 
     <script>
       // Reveal sections as they scroll into view.

@@ -1,0 +1,506 @@
+---
+import Icon from "./Icon.astro";
+---
+
+<dialog class="notes-dialog" data-notes-dialog aria-labelledby="notes-title">
+  <div class="notes-shell">
+    <header class="notes-head">
+      <div>
+        <p class="eyebrow">MARGINALIA & BOOKMARKS</p>
+        <h2 id="notes-title">书签与摘录</h2>
+      </div>
+      <div class="notes-head__actions">
+        <button type="button" class="notes-export-btn" data-notes-export>
+          <Icon name="download" size={14} />
+          <span>导出 Markdown</span>
+        </button>
+        <button type="button" class="notes-close" data-notes-close aria-label="关闭书签与摘录">
+          <Icon name="close" size={18} />
+        </button>
+      </div>
+    </header>
+
+    <div class="notes-tabs" role="tablist" aria-label="记录分类">
+      <button type="button" role="tab" class="notes-tab is-active" data-notes-tab="excerpts" aria-selected="true">
+        书摘 <span data-count-excerpts>0</span>
+      </button>
+      <button type="button" role="tab" class="notes-tab" data-notes-tab="bookmarks" aria-selected="false">
+        折角书签 <span data-count-bookmarks>0</span>
+      </button>
+      <button type="button" role="tab" class="notes-tab" data-notes-tab="history" aria-selected="false">
+        阅读足迹 <span data-count-history>0</span>
+      </button>
+    </div>
+
+    <div class="notes-body" data-notes-body></div>
+
+    <footer class="notes-foot">
+      <span>所有记录仅保存在当前浏览器本地，不会上传。</span>
+      <span class="notes-toast" data-notes-toast aria-live="polite"></span>
+    </footer>
+  </div>
+</dialog>
+
+<style is:global>
+  .notes-dialog {
+    width: min(36rem, calc(100vw - 1.5rem));
+    max-width: none;
+    height: min(84vh, 48rem);
+    max-height: none;
+    margin: auto 1rem auto auto;
+    padding: 0;
+    border: 1px solid color-mix(in srgb, var(--c-brass) 34%, transparent);
+    border-radius: 3px;
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.03), transparent 14rem),
+      color-mix(in srgb, var(--c-panel) 97%, black);
+    color: var(--c-ink);
+    box-shadow:
+      0 40px 100px -20px rgba(0, 0, 0, 0.85),
+      inset 0 1px 0 rgba(255, 238, 204, 0.06);
+    overflow: hidden;
+  }
+  .notes-dialog::backdrop {
+    background: rgba(6, 4, 3, 0.7);
+    backdrop-filter: blur(5px);
+  }
+  .notes-dialog[open] {
+    animation: notes-in 240ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  @keyframes notes-in {
+    from {
+      opacity: 0;
+      transform: translateX(18px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  .notes-shell {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+  .notes-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.15rem 1.3rem 1rem;
+    border-bottom: 1px solid var(--c-line);
+  }
+  .notes-head .eyebrow {
+    margin: 0 0 0.25rem;
+  }
+  .notes-head h2 {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-size: 1.25rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+  }
+  .notes-head__actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .notes-export-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.32rem 0.65rem;
+    border: 1px solid var(--c-line);
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--c-paper) 55%, transparent);
+    color: var(--c-muted);
+    font-family: var(--font-serif);
+    font-size: 0.7rem;
+    cursor: pointer;
+    transition:
+      color 160ms ease,
+      border-color 160ms ease;
+  }
+  .notes-export-btn:hover {
+    color: var(--c-brass);
+    border-color: color-mix(in srgb, var(--c-brass) 45%, transparent);
+  }
+  .notes-close {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border: 0;
+    background: transparent;
+    color: var(--c-faint);
+    cursor: pointer;
+  }
+  .notes-close:hover {
+    color: var(--c-brass);
+  }
+
+  .notes-tabs {
+    display: flex;
+    border-bottom: 1px solid var(--c-line);
+    background: color-mix(in srgb, var(--c-paper) 40%, transparent);
+    padding: 0 0.9rem;
+    gap: 0.4rem;
+  }
+  .notes-tab {
+    position: relative;
+    padding: 0.72rem 0.6rem;
+    border: 0;
+    background: transparent;
+    color: var(--c-muted);
+    font-family: var(--font-serif);
+    font-size: 0.78rem;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+  .notes-tab span {
+    font-family: var(--font-mono);
+    font-size: 0.56rem;
+    color: var(--c-faint);
+  }
+  .notes-tab.is-active {
+    color: var(--c-brass);
+  }
+  .notes-tab.is-active::after {
+    content: "";
+    position: absolute;
+    left: 0.3rem;
+    right: 0.3rem;
+    bottom: -1px;
+    height: 2px;
+    background: var(--c-brass);
+  }
+
+  .notes-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 1rem 1.2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+  }
+  .notes-empty {
+    margin: auto;
+    padding: 2.5rem 1.2rem;
+    text-align: center;
+    font-family: var(--font-serif);
+    color: var(--c-faint);
+    font-size: 0.84rem;
+    line-height: 2;
+  }
+  .notes-empty strong {
+    display: block;
+    font-size: 0.96rem;
+    font-weight: 500;
+    color: var(--c-muted);
+    margin-bottom: 0.3rem;
+  }
+  .note-card {
+    padding: 0.9rem 1rem;
+    border: 1px solid var(--c-line);
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--c-paper) 54%, transparent);
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  .note-card__quote {
+    margin: 0;
+    padding-left: 0.75rem;
+    border-left: 2px solid color-mix(in srgb, var(--c-brass) 55%, transparent);
+    font-family: var(--font-serif);
+    font-size: 0.86rem;
+    line-height: 1.85;
+    color: var(--c-ink);
+  }
+  .note-card__meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    font-family: var(--font-serif);
+    font-size: 0.7rem;
+    color: var(--c-faint);
+  }
+  .note-card__meta a {
+    color: var(--c-muted);
+    transition: color 160ms ease;
+  }
+  .note-card__meta a:hover {
+    color: var(--c-brass);
+  }
+  .note-card__ops {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+  .note-card__btn {
+    border: 1px solid var(--c-line);
+    background: transparent;
+    color: var(--c-faint);
+    border-radius: 2px;
+    padding: 0.16rem 0.42rem;
+    font-family: var(--font-serif);
+    font-size: 0.64rem;
+    cursor: pointer;
+    transition:
+      color 160ms ease,
+      border-color 160ms ease;
+  }
+  .note-card__btn:hover {
+    color: var(--c-brass);
+    border-color: color-mix(in srgb, var(--c-brass) 45%, transparent);
+  }
+  .note-card__title {
+    font-family: var(--font-serif);
+    font-size: 0.92rem;
+    color: var(--c-ink);
+  }
+  .note-card__sub {
+    font-family: var(--font-serif);
+    font-size: 0.72rem;
+    color: var(--c-muted);
+  }
+
+  .notes-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.7rem 1.25rem;
+    border-top: 1px solid var(--c-line);
+    background: color-mix(in srgb, var(--c-paper) 45%, transparent);
+    font-family: var(--font-serif);
+    font-size: 0.66rem;
+    color: var(--c-faint);
+  }
+  .notes-toast {
+    color: var(--c-brass);
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+  }
+
+  @media (max-width: 600px) {
+    .notes-dialog {
+      width: calc(100vw - 1rem);
+      height: calc(100vh - 1.5rem);
+      margin: auto;
+    }
+  }
+</style>
+
+<script>
+  import {
+    loadStore,
+    getRecentReadings,
+    getBookPercent,
+    removeBookmark,
+    removeExcerpt,
+    exportNotesMarkdown,
+    STATE_EVENT,
+  } from "../lib/reading-state";
+
+  const dialog = document.querySelector<HTMLDialogElement>("[data-notes-dialog]");
+  const bodyEl = document.querySelector<HTMLElement>("[data-notes-body]");
+  const toastEl = document.querySelector<HTMLElement>("[data-notes-toast]");
+  const tabBtns = document.querySelectorAll<HTMLButtonElement>("[data-notes-tab]");
+  const countExEl = document.querySelector<HTMLElement>("[data-count-excerpts]");
+  const countBmEl = document.querySelector<HTMLElement>("[data-count-bookmarks]");
+  const countHistEl = document.querySelector<HTMLElement>("[data-count-history]");
+
+  let activeTab: "excerpts" | "bookmarks" | "history" = "excerpts";
+  let toastTimer = 0;
+
+  const esc = (v = "") =>
+    v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+  const showToast = (msg: string) => {
+    if (!toastEl) return;
+    toastEl.textContent = msg;
+    window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => {
+      toastEl.textContent = "";
+    }, 2400);
+  };
+
+  const syncNavbarBadges = () => {
+    const store = loadStore();
+    const total = store.bookmarks.length + store.excerpts.length;
+    document.querySelectorAll<HTMLElement>("[data-notes-badge]").forEach((badge) => {
+      badge.textContent = String(total);
+      badge.hidden = total === 0;
+    });
+  };
+
+  const render = () => {
+    const store = loadStore();
+    const recent = getRecentReadings(12);
+    if (countExEl) countExEl.textContent = String(store.excerpts.length);
+    if (countBmEl) countBmEl.textContent = String(store.bookmarks.length);
+    if (countHistEl) countHistEl.textContent = String(recent.length);
+    syncNavbarBadges();
+
+    if (!bodyEl) return;
+
+    if (activeTab === "excerpts") {
+      if (store.excerpts.length === 0) {
+        bodyEl.innerHTML =
+          '<div class="notes-empty"><strong>还没有收入书摘</strong>在阅读页面选中任意一段喜欢的文字，点击「收入书摘」就会留在这里。</div>';
+        return;
+      }
+      bodyEl.innerHTML = store.excerpts
+        .map(
+          (ex) => `
+          <article class="note-card">
+            <blockquote class="note-card__quote">${esc(ex.text)}</blockquote>
+            <div class="note-card__meta">
+              <a href="${esc(ex.href)}">《${esc(ex.bookTitle)}》· ${esc(ex.chapterTitle)}</a>
+              <span class="note-card__ops">
+                <button type="button" class="note-card__btn" data-copy-excerpt="${esc(ex.id)}">复制</button>
+                <button type="button" class="note-card__btn" data-del-excerpt="${esc(ex.id)}">移除</button>
+              </span>
+            </div>
+          </article>`,
+        )
+        .join("");
+      return;
+    }
+
+    if (activeTab === "bookmarks") {
+      if (store.bookmarks.length === 0) {
+        bodyEl.innerHTML =
+          '<div class="notes-empty"><strong>还没有折角书签</strong>阅读时点击纸页右上角的红色丝带，即可为当前篇章折角收藏。</div>';
+        return;
+      }
+      bodyEl.innerHTML = store.bookmarks
+        .map((bm) => {
+          const pct = bm.scrollRatio ? ` · 约 ${Math.round(bm.scrollRatio * 100)}%` : "";
+          return `
+            <article class="note-card">
+              <a class="note-card__title" href="${esc(bm.href)}">《${esc(bm.bookTitle)}》</a>
+              <span class="note-card__sub">${esc(bm.chapterTitle)}${pct}</span>
+              <div class="note-card__meta">
+                <span>${esc(bm.author)}</span>
+                <span class="note-card__ops">
+                  <a class="note-card__btn" href="${esc(bm.href)}">前往 ↗</a>
+                  <button type="button" class="note-card__btn" data-del-bookmark="${esc(bm.id)}">取消折角</button>
+                </span>
+              </div>
+            </article>`;
+        })
+        .join("");
+      return;
+    }
+
+    if (recent.length === 0) {
+      bodyEl.innerHTML =
+        '<div class="notes-empty"><strong>案头还是空的</strong>从书架上随便抽一本书翻开，你的阅读足迹就会自动记在这里。</div>';
+      return;
+    }
+    bodyEl.innerHTML = recent
+      .map((item) => {
+        const pct = getBookPercent(item);
+        const detail =
+          item.format === "pdf"
+            ? `PDF · 第 ${item.pdfPage ?? 1} / ${item.pdfTotalPages ?? "—"} 页`
+            : item.chapterTitle ?? "已翻开";
+        return `
+          <article class="note-card">
+            <a class="note-card__title" href="${esc(item.href)}">《${esc(item.bookTitle)}》</a>
+            <span class="note-card__sub">${esc(detail)}</span>
+            <div class="note-card__meta">
+              <span>${esc(item.author)} · 读至 ${pct}%</span>
+              <a class="note-card__btn" href="${esc(item.href)}">继续阅读 →</a>
+            </div>
+          </article>`;
+      })
+      .join("");
+  };
+
+  const open = () => {
+    if (!dialog || dialog.open) return;
+    render();
+    dialog.showModal();
+  };
+  const close = () => {
+    if (dialog?.open) dialog.close();
+  };
+
+  document.querySelectorAll("[data-notes-open]").forEach((btn) => {
+    btn.addEventListener("click", open);
+  });
+  document.querySelectorAll("[data-notes-close]").forEach((btn) => {
+    btn.addEventListener("click", close);
+  });
+  dialog?.addEventListener("click", (event) => {
+    if (event.target === dialog) close();
+  });
+
+  tabBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const tab = btn.dataset.notesTab as "excerpts" | "bookmarks" | "history";
+      activeTab = tab;
+      tabBtns.forEach((b) => {
+        const on = b === btn;
+        b.classList.toggle("is-active", on);
+        b.setAttribute("aria-selected", String(on));
+      });
+      render();
+    });
+  });
+
+  bodyEl?.addEventListener("click", (event) => {
+    const target = event.target as HTMLElement;
+    const delEx = target.closest<HTMLButtonElement>("[data-del-excerpt]");
+    if (delEx?.dataset.delExcerpt) {
+      removeExcerpt(delEx.dataset.delExcerpt);
+      showToast("已移除书摘");
+      render();
+      return;
+    }
+    const copyEx = target.closest<HTMLButtonElement>("[data-copy-excerpt]");
+    if (copyEx?.dataset.copyExcerpt) {
+      const store = loadStore();
+      const ex = store.excerpts.find((e) => e.id === copyEx.dataset.copyExcerpt);
+      if (ex) {
+        const citation = `「${ex.text}」\n——《${ex.bookTitle}》· ${ex.author}`;
+        navigator.clipboard?.writeText(citation).then(
+          () => showToast("已复制引用"),
+          () => showToast("复制失败"),
+        );
+      }
+      return;
+    }
+    const delBm = target.closest<HTMLButtonElement>("[data-del-bookmark]");
+    if (delBm?.dataset.delBookmark) {
+      removeBookmark(delBm.dataset.delBookmark);
+      showToast("已取消折角");
+      render();
+    }
+  });
+
+  document.querySelector<HTMLButtonElement>("[data-notes-export]")?.addEventListener("click", () => {
+    const md = exportNotesMarkdown();
+    const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "木间书斋-书签与摘录.md";
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast("已导出 Markdown");
+  });
+
+  syncNavbarBadges();
+  window.addEventListener(STATE_EVENT, () => {
+    syncNavbarBadges();
+    if (dialog?.open) render();
+  });
+</script>

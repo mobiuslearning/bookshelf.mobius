@@ -26,6 +26,11 @@ import Icon from "./Icon.astro";
         <kbd>⌘K</kbd>
       </button>
 
+      <button class="icon-btn notes-btn" type="button" data-notes-open aria-label="打开书签与摘录">
+        <Icon name="bookmark" size={17} />
+        <span class="notes-badge" data-notes-badge hidden>0</span>
+      </button>
+
       <button class="icon-btn theme-btn" type="button" data-theme-toggle aria-label="切换主题">
         <span class="theme-icon theme-icon--night"><Icon name="moon" size={18} /></span>
         <span class="theme-icon theme-icon--day"><Icon name="sun" size={18} /></span>
@@ -238,6 +243,7 @@ import Icon from "./Icon.astro";
   }
 
   .icon-btn {
+    position: relative;
     display: grid;
     place-items: center;
     width: 2.15rem;
@@ -459,5 +465,25 @@ import Icon from "./Icon.astro";
       height: 1.95rem;
       font-size: 1rem;
     }
+  }
+
+  .notes-badge {
+    position: absolute;
+    top: -1px;
+    right: -2px;
+    min-width: 0.95rem;
+    height: 0.95rem;
+    padding: 0 0.22rem;
+    border-radius: 99px;
+    background: #b04a35;
+    color: #f6ead4;
+    font-family: var(--font-mono);
+    font-size: 0.5rem;
+    line-height: 0.95rem;
+    text-align: center;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+  }
+  .notes-badge[hidden] {
+    display: none;
   }
 </style>

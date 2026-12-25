@@ -62,13 +62,28 @@ const file = book.data.file;
       </div>
 
       {file ? (
-        <div class="pdf-reader" data-pdf-viewer data-src={file}>
+        <div
+          class="pdf-reader"
+          data-pdf-viewer
+          data-src={file}
+          data-book-slug={book.data.slug}
+          data-book-title={book.data.title}
+          data-book-author={book.data.author}
+          data-book-cover={book.data.cover ?? `/covers/${book.data.slug}.svg`}
+        >
           <div class="pdf-toolbar">
             <button type="button" class="pdf-tool" data-pdf-prev aria-label="上一页">
               <Icon name="arrow-left" size={14} />
             </button>
             <span class="pdf-counter" aria-live="polite">
-              <b data-pdf-current>1</b>
+              <input
+                type="number"
+                class="pdf-page-input"
+                data-pdf-input
+                value="1"
+                min="1"
+                aria-label="当前页码，可输入跳转"
+              />
               <span>/</span>
               <span data-pdf-total>—</span>
             </span>
@@ -122,6 +137,8 @@ const file = book.data.file;
 </BaseLayout>
 
 <script>
+  import { getBookProgress, recordReadingProgress } from "../../../lib/reading-state";
+
   const viewer = document.querySelector<HTMLElement>("[data-pdf-viewer]");
   const file = viewer?.dataset.src;
 
@@ -143,11 +160,16 @@ const file = book.data.file;
     const stage = viewer.querySelector<HTMLElement>(".pdf-stage");
     const loading = viewer.querySelector<HTMLElement>("[data-pdf-loading]");
     const errorBox = viewer.querySelector<HTMLElement>("[data-pdf-error]");
-    const currentEl = viewer.querySelector<HTMLElement>("[data-pdf-current]");
+    const pageInput = viewer.querySelector<HTMLInputElement>("[data-pdf-input]");
     const totalEl = viewer.querySelector<HTMLElement>("[data-pdf-total]");
     const zoomEl = viewer.querySelector<HTMLElement>("[data-pdf-zoom]");
     const prev = viewer.querySelector<HTMLButtonElement>("[data-pdf-prev]");
     const next = viewer.querySelector<HTMLButtonElement>("[data-pdf-next]");
+
+    const bookSlug = viewer.dataset.bookSlug ?? "";
+    const bookTitle = viewer.dataset.bookTitle ?? "";
+    const bookAuthor = viewer.dataset.bookAuthor ?? "";
+    const bookCover = viewer.dataset.bookCover ?? "";
 
     let pdfDoc: any = null;
     let pageNumber = 1;
@@ -162,6 +184,20 @@ const file = book.data.file;
     const showError = () => {
       setLoading(false);
       if (errorBox) errorBox.hidden = false;
+    };
+
+    const savePdfProgress = () => {
+      if (!bookSlug || !pdfDoc) return;
+      recordReadingProgress({
+        bookSlug,
+        bookTitle,
+        author: bookAuthor,
+        cover: bookCover,
+        format: "pdf",
+        href: window.location.pathname,
+        pdfPage: pageNumber,
+        pdfTotalPages: pdfDoc.numPages,
+      });
     };
 
     const renderPage = async () => {
@@ -197,19 +233,25 @@ const file = book.data.file;
       }
       if (token === renderToken) {
         setLoading(false);
-        if (currentEl) currentEl.textContent = String(pageNumber);
+        if (pageInput) {
+          pageInput.value = String(pageNumber);
+          pageInput.max = String(pdfDoc.numPages);
+        }
         if (totalEl) totalEl.textContent = String(pdfDoc.numPages);
         if (zoomEl) zoomEl.textContent = `${Math.round(zoom * 100)}%`;
         if (prev) prev.disabled = pageNumber <= 1;
         if (next) next.disabled = pageNumber >= pdfDoc.numPages;
+        savePdfProgress();
       }
     };
 
-    const changePage = (delta: number) => {
+    const goToPage = (target: number) => {
       if (!pdfDoc) return;
-      pageNumber = Math.min(pdfDoc.numPages, Math.max(1, pageNumber + delta));
+      pageNumber = Math.min(pdfDoc.numPages, Math.max(1, Math.round(target)));
       void renderPage();
     };
+
+    const changePage = (delta: number) => goToPage(pageNumber + delta);
 
     const changeZoom = (factor: number) => {
       zoom = Math.min(2.6, Math.max(0.7, Number((zoom * factor).toFixed(2))));
@@ -224,14 +266,30 @@ const file = book.data.file;
       zoom = 1;
       void renderPage();
     });
-    stage?.addEventListener("keydown", (event) => {
+    pageInput?.addEventListener("change", () => {
+      const val = Number(pageInput.value);
+      if (Number.isFinite(val)) goToPage(val);
+    });
+    window.addEventListener("keydown", (event) => {
+      const target = event.target as HTMLElement | null;
+      if (target && target.matches("input, textarea, select, [contenteditable]")) return;
+      if (document.querySelector("dialog[open]")) return;
       if (event.key === "ArrowLeft") {
         event.preventDefault();
         changePage(-1);
-      }
-      if (event.key === "ArrowRight") {
+      } else if (event.key === "ArrowRight") {
         event.preventDefault();
         changePage(1);
+      } else if (event.key === "+" || event.key === "=") {
+        event.preventDefault();
+        changeZoom(1.18);
+      } else if (event.key === "-") {
+        event.preventDefault();
+        changeZoom(0.85);
+      } else if (event.key === "0") {
+        event.preventDefault();
+        zoom = 1;
+        void renderPage();
       }
     });
     window.addEventListener("resize", () => {
@@ -245,6 +303,10 @@ const file = book.data.file;
         const worker = await import("pdfjs-dist/build/pdf.worker.min.mjs?url");
         pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
         pdfDoc = await pdfjs.getDocument({ url: file }).promise;
+        const saved = bookSlug ? getBookProgress(bookSlug) : undefined;
+        if (saved?.pdfPage && saved.pdfPage >= 1 && saved.pdfPage <= pdfDoc.numPages) {
+          pageNumber = saved.pdfPage;
+        }
         setLoading(false);
         await renderPage();
       } catch (error) {
@@ -606,5 +668,27 @@ const file = book.data.file;
     .pdf-foot {
       flex-wrap: wrap;
     }
+  }
+
+  .pdf-page-input {
+    width: 2.8rem;
+    padding: 0.14rem 0.25rem;
+    border: 1px solid var(--c-line);
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--c-paper) 55%, transparent);
+    color: var(--c-ink);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    text-align: center;
+    appearance: textfield;
+  }
+  .pdf-page-input::-webkit-inner-spin-button,
+  .pdf-page-input::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  .pdf-page-input:focus {
+    outline: 1px solid var(--c-brass);
+    border-color: var(--c-brass);
   }
 </style>

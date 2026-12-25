@@ -2,8 +2,17 @@
 import BaseLayout from "../layouts/BaseLayout.astro";
 import Hero from "../components/Hero.astro";
 import Shelf from "../components/Shelf.astro";
+import ReadingDesk from "../components/ReadingDesk.astro";
 import Icon from "../components/Icon.astro";
-import { getBooks, getChapters, readingMinutes } from "../lib/library";
+import {
+  getBooks,
+  getChapters,
+  readingMinutes,
+  coverFor,
+  formatLabel,
+  formatDuration,
+  categoryMeta,
+} from "../lib/library";
 import { categories, site } from "../data/site";
 
 const books = await getBooks();
@@ -36,6 +45,54 @@ const totalMinutes = Object.values(chapterStats).reduce(
   (sum, item) => sum + item.minutes,
   0,
 );
+
+const serendipityQuotes = [
+  {
+    text: "读书不是为了记住，而是为了在某个时刻，忽然懂得。",
+    source: "慢读记",
+    author: "山窗",
+    href: "/read/man-du-ji/01",
+  },
+  {
+    text: "不用全做：这是一份备选单，不是任务清单。",
+    source: "高性价比人生指南",
+    author: "eternity4719",
+    href: "/book/gao-xing-jia-bi-ren-sheng-zhi-nan",
+  },
+  {
+    text: "学而不思则罔，思而不学则殆。",
+    source: "论语",
+    author: "孔子及弟子",
+    href: "/read/lunyu/01",
+  },
+  {
+    text: "吾生也有涯，而知也无涯。",
+    source: "庄子",
+    author: "庄周",
+    href: "/read/zhuangzi/01",
+  },
+  {
+    text: "有些书不是用来“去过”的，它们更像一间屋子，你得在里面坐一会儿。",
+    source: "慢读记",
+    author: "山窗",
+    href: "/read/man-du-ji/01",
+  },
+  {
+    text: "世事洞明皆学问，人情练达即文章。",
+    source: "红楼梦",
+    author: "曹雪芹",
+    href: "/read/hongloumeng/01",
+  },
+];
+
+const randomPool = books.map((book) => ({
+  slug: book.data.slug,
+  title: book.data.title,
+  href: `/book/${book.data.slug}`,
+  category: book.data.category,
+  format: book.data.format,
+  access: book.data.access,
+}));
 ---
 
 <BaseLayout
@@ -60,12 +117,21 @@ const totalMinutes = Object.values(chapterStats).reduce(
       </div>
 
       <aside class="preface-aside">
-        <blockquote>
-          <span class="quote-mark" aria-hidden="true">“</span>
-          读书不是为了记住，<br />
-          而是为了在某个时刻，<br />
-          忽然懂得。
-        </blockquote>
+        <div class="quote-box" data-quote-box data-quotes={JSON.stringify(serendipityQuotes)}>
+          <blockquote>
+            <span class="quote-mark" aria-hidden="true">“</span>
+            <span data-quote-text>{serendipityQuotes[0].text}</span>
+          </blockquote>
+          <div class="quote-foot">
+            <a class="quote-source" href={serendipityQuotes[0].href} data-quote-source>
+              ——《{serendipityQuotes[0].source}》· {serendipityQuotes[0].author}
+            </a>
+            <button type="button" class="quote-next" data-quote-next aria-label="换一句书摘">
+              <Icon name="sparkles" size={12} />
+              换一句
+            </button>
+          </div>
+        </div>
         <div class="preface-index">
           {categories.map((category) => (
             <a href={`#${category.key}`} class="preface-index__row">
@@ -79,7 +145,40 @@ const totalMinutes = Object.values(chapterStats).reduce(
       </aside>
     </section>
 
-    <div id="shelf" class="shelf-stack">
+    <ReadingDesk />
+
+    <section class="shelf-controls shell" aria-label="书架浏览控制" data-random-pool={JSON.stringify(randomPool)}>
+      <div class="shelf-filters" role="group" aria-label="筛选藏书">
+        <button type="button" class="filter-pill is-active" data-shelf-filter="all">全部 · {stats.books}</button>
+        {categories.map((category) => (
+          <button type="button" class="filter-pill" data-shelf-filter={`cat:${category.key}`}>
+            {category.label}
+          </button>
+        ))}
+        <button type="button" class="filter-pill" data-shelf-filter="access:full">全文可读</button>
+        <button type="button" class="filter-pill" data-shelf-filter="format:pdf">PDF</button>
+      </div>
+
+      <div class="shelf-tools">
+        <button type="button" class="shelf-tool-btn" data-random-book>
+          <Icon name="shuffle" size={14} />
+          <span>随手抽一本</span>
+        </button>
+
+        <div class="view-switch" role="group" aria-label="切换书架视图">
+          <button type="button" class="view-switch__btn is-active" data-view-mode="shelf" aria-pressed="true">
+            <Icon name="list" size={14} />
+            <span>书架</span>
+          </button>
+          <button type="button" class="view-switch__btn" data-view-mode="catalogue" aria-pressed="false">
+            <Icon name="grid" size={14} />
+            <span>目录</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <div id="shelf" class="shelf-stack" data-shelf-view>
       {categories.map((category) => (
         <Shelf
           category={category.key}
@@ -88,6 +187,49 @@ const totalMinutes = Object.values(chapterStats).reduce(
         />
       ))}
     </div>
+
+    <section class="catalogue-wrap shell" data-catalogue-view hidden aria-label="藏书目录视图">
+      <div class="catalogue-grid">
+        {books.map((book) => {
+          const meta = categoryMeta(book.data.category);
+          const stat = chapterStats[book.data.slug];
+          const timeText =
+            book.data.format === "pdf"
+              ? "PDF 翻阅"
+              : stat?.minutes
+                ? formatDuration(stat.minutes)
+                : (book.data.readingTime ?? "—");
+          return (
+            <a
+              class="cat-card"
+              href={`/book/${book.data.slug}`}
+              data-cat-card
+              data-book-slug={book.data.slug}
+              data-category={book.data.category}
+              data-format={book.data.format}
+              data-access={book.data.access}
+            >
+              <div class="cat-card__cover">
+                <img src={coverFor(book)} alt={`${book.data.title} 封面`} width="600" height="900" loading="lazy" />
+              </div>
+              <div class="cat-card__body">
+                <div class="cat-card__top">
+                  <span class="cat-card__eyebrow">{meta.numeral} · {meta.label}</span>
+                  <span class="cat-card__format">{formatLabel(book.data.format)}</span>
+                </div>
+                <h3 class="cat-card__title">{book.data.title}</h3>
+                <p class="cat-card__author">{book.data.author}{book.data.year ? ` · ${book.data.year}` : ""}</p>
+                <p class="cat-card__desc">{book.data.description}</p>
+                <div class="cat-card__foot">
+                  <span>{stat?.count ? `${stat.count} 篇` : "单册"} · {timeText}</span>
+                  <span class="cat-card__progress" data-cat-progress hidden></span>
+                </div>
+              </div>
+            </a>
+          );
+        })}
+      </div>
+    </section>
 
     <section class="closing shell reveal">
       <div class="closing-frame">
@@ -424,4 +566,459 @@ const totalMinutes = Object.values(chapterStats).reduce(
       width: 100%;
     }
   }
+
+  /* ------------------------------------------------ interactive quote */
+  .quote-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-top: 0.85rem;
+  }
+  .quote-source {
+    font-family: var(--font-serif);
+    font-size: 0.68rem;
+    color: var(--c-faint);
+    transition: color 180ms ease;
+  }
+  .quote-source:hover {
+    color: var(--c-brass);
+  }
+  .quote-next {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.22rem 0.55rem;
+    border: 1px solid var(--c-line);
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--c-panel) 55%, transparent);
+    color: var(--c-muted);
+    font-family: var(--font-serif);
+    font-size: 0.66rem;
+    cursor: pointer;
+    flex: 0 0 auto;
+    transition:
+      color 180ms ease,
+      border-color 180ms ease,
+      background-color 180ms ease;
+  }
+  .quote-next:hover {
+    color: var(--c-brass);
+    border-color: color-mix(in srgb, var(--c-brass) 45%, transparent);
+    background: color-mix(in srgb, var(--c-brass) 8%, transparent);
+  }
+
+  /* ------------------------------------------------- shelf controls */
+  .shelf-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.9rem 1.2rem;
+    padding-top: 2.2rem;
+    padding-bottom: 0.4rem;
+  }
+  .shelf-filters {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+  .filter-pill {
+    padding: 0.34rem 0.78rem;
+    border: 1px solid var(--c-line);
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--c-panel) 46%, transparent);
+    color: var(--c-muted);
+    font-family: var(--font-serif);
+    font-size: 0.74rem;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    transition:
+      color 180ms ease,
+      border-color 180ms ease,
+      background-color 180ms ease;
+  }
+  .filter-pill:hover {
+    color: var(--c-ink);
+    border-color: color-mix(in srgb, var(--c-brass) 45%, transparent);
+  }
+  .filter-pill.is-active {
+    color: #21150a;
+    background: linear-gradient(180deg, #dfc088, #b68e50);
+    border-color: rgba(255, 236, 198, 0.35);
+    font-weight: 600;
+  }
+  .shelf-tools {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    margin-left: auto;
+  }
+  .shelf-tool-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    height: 2.1rem;
+    padding: 0 0.78rem;
+    border: 1px solid color-mix(in srgb, var(--c-brass) 34%, transparent);
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--c-panel) 60%, transparent);
+    color: var(--c-brass);
+    font-family: var(--font-serif);
+    font-size: 0.73rem;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    transition:
+      background-color 180ms ease,
+      border-color 180ms ease,
+      transform 180ms ease;
+  }
+  .shelf-tool-btn:hover {
+    background: color-mix(in srgb, var(--c-brass) 12%, transparent);
+    border-color: color-mix(in srgb, var(--c-brass) 65%, transparent);
+    transform: translateY(-1px);
+  }
+  .view-switch {
+    display: inline-flex;
+    border: 1px solid var(--c-line);
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--c-panel) 50%, transparent);
+    overflow: hidden;
+  }
+  .view-switch__btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    height: 2.1rem;
+    padding: 0 0.7rem;
+    border: 0;
+    background: transparent;
+    color: var(--c-muted);
+    font-family: var(--font-serif);
+    font-size: 0.72rem;
+    cursor: pointer;
+    transition:
+      color 160ms ease,
+      background-color 160ms ease;
+  }
+  .view-switch__btn + .view-switch__btn {
+    border-left: 1px solid var(--c-line);
+  }
+  .view-switch__btn:hover {
+    color: var(--c-ink);
+  }
+  .view-switch__btn.is-active {
+    background: color-mix(in srgb, var(--c-brass) 18%, transparent);
+    color: var(--c-brass);
+  }
+
+  /* -------------------------------------------------- catalogue view */
+  .catalogue-wrap {
+    padding-top: 2rem;
+    padding-bottom: 1rem;
+  }
+  .catalogue-wrap[hidden],
+  .shelf-stack[hidden] {
+    display: none;
+  }
+  .catalogue-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr));
+    gap: 1.15rem;
+  }
+  .cat-card {
+    display: grid;
+    grid-template-columns: 5.5rem 1fr;
+    gap: 1rem;
+    padding: 1rem;
+    border: 1px solid var(--c-line);
+    border-radius: 2px;
+    background:
+      linear-gradient(145deg, rgba(255, 255, 255, 0.025), transparent 55%),
+      color-mix(in srgb, var(--c-panel) 74%, transparent);
+    transition:
+      transform 220ms ease,
+      border-color 220ms ease,
+      box-shadow 220ms ease;
+  }
+  .cat-card[hidden] {
+    display: none;
+  }
+  .cat-card:hover {
+    transform: translateY(-2px);
+    border-color: color-mix(in srgb, var(--c-brass) 48%, transparent);
+    box-shadow: 0 18px 36px -24px rgba(0, 0, 0, 0.75);
+  }
+  .cat-card__cover {
+    width: 5.5rem;
+    aspect-ratio: 2 / 3;
+    border-radius: 2px;
+    overflow: hidden;
+    box-shadow: 0 8px 18px -8px rgba(0, 0, 0, 0.7);
+    background: #20130c;
+  }
+  .cat-card__cover img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .cat-card__body {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .cat-card__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.25rem;
+  }
+  .cat-card__eyebrow {
+    font-family: var(--font-mono);
+    font-size: 0.54rem;
+    letter-spacing: 0.1em;
+    color: var(--c-brass);
+  }
+  .cat-card__format {
+    font-family: var(--font-mono);
+    font-size: 0.52rem;
+    color: var(--c-faint);
+  }
+  .cat-card__title {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-size: 1.04rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    color: var(--c-ink);
+    line-height: 1.35;
+  }
+  .cat-card__author {
+    margin: 0.15rem 0 0;
+    font-family: var(--font-serif);
+    font-size: 0.7rem;
+    color: var(--c-faint);
+  }
+  .cat-card__desc {
+    margin: 0.45rem 0 0;
+    font-family: var(--font-serif);
+    font-size: 0.74rem;
+    line-height: 1.7;
+    color: var(--c-muted);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .cat-card__foot {
+    margin-top: auto;
+    padding-top: 0.55rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-family: var(--font-mono);
+    font-size: 0.56rem;
+    color: var(--c-faint);
+  }
+  .cat-card__progress {
+    color: var(--c-brass);
+  }
+  .cat-card__progress[hidden] {
+    display: none;
+  }
+
+  @media (max-width: 640px) {
+    .shelf-controls {
+      padding-top: 1.5rem;
+    }
+    .shelf-tools {
+      width: 100%;
+      justify-content: space-between;
+      margin-left: 0;
+    }
+    .catalogue-grid {
+      grid-template-columns: 1fr;
+    }
+  }
 </style>
+
+<script>
+  import { loadStore, getBookPercent, STATE_EVENT } from "../lib/reading-state";
+
+  // 1. Interactive quote switcher in preface.
+  const quoteBox = document.querySelector<HTMLElement>("[data-quote-box]");
+  if (quoteBox?.dataset.quotes) {
+    try {
+      const quotes = JSON.parse(quoteBox.dataset.quotes) as Array<{
+        text: string;
+        source: string;
+        author: string;
+        href: string;
+      }>;
+      let idx = 0;
+      const textEl = quoteBox.querySelector<HTMLElement>("[data-quote-text]");
+      const sourceEl = quoteBox.querySelector<HTMLAnchorElement>("[data-quote-source]");
+      const nextBtn = quoteBox.querySelector<HTMLButtonElement>("[data-quote-next]");
+      nextBtn?.addEventListener("click", () => {
+        idx = (idx + 1) % quotes.length;
+        const q = quotes[idx];
+        if (textEl) textEl.textContent = q.text;
+        if (sourceEl) {
+          sourceEl.textContent = `——《${q.source}》· ${q.author}`;
+          sourceEl.href = q.href;
+        }
+      });
+    } catch {}
+  }
+
+  // 2. Shelf vs Catalogue view switcher & filters.
+  const shelfView = document.querySelector<HTMLElement>("[data-shelf-view]");
+  const catalogueView = document.querySelector<HTMLElement>("[data-catalogue-view]");
+  const viewButtons = document.querySelectorAll<HTMLButtonElement>("[data-view-mode]");
+  const filterButtons = document.querySelectorAll<HTMLButtonElement>("[data-shelf-filter]");
+  const shelfSections = document.querySelectorAll<HTMLElement>(".shelf-section[data-category]");
+  const catCards = document.querySelectorAll<HTMLElement>("[data-cat-card]");
+
+  let currentView: "shelf" | "catalogue" = "shelf";
+  let currentFilter = "all";
+
+  const applyView = (mode: "shelf" | "catalogue", persist = false) => {
+    currentView = mode;
+    if (shelfView) shelfView.hidden = mode !== "shelf";
+    if (catalogueView) catalogueView.hidden = mode !== "catalogue";
+    viewButtons.forEach((btn) => {
+      const active = btn.dataset.viewMode === mode;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    });
+    if (persist) {
+      try {
+        localStorage.setItem("shelf-view-mode", mode);
+      } catch {}
+    }
+  };
+
+  const applyFilter = (filter: string) => {
+    currentFilter = filter;
+    filterButtons.forEach((btn) => {
+      btn.classList.toggle("is-active", btn.dataset.shelfFilter === filter);
+    });
+
+    // If filtering by access or format, catalogue view gives the clearest overview.
+    if ((filter.startsWith("access:") || filter.startsWith("format:")) && currentView === "shelf") {
+      applyView("catalogue", false);
+    }
+
+    shelfSections.forEach((section) => {
+      if (filter === "all") {
+        section.hidden = false;
+      } else if (filter.startsWith("cat:")) {
+        section.hidden = section.dataset.category !== filter.slice(4);
+      } else {
+        section.hidden = false;
+      }
+    });
+
+    catCards.forEach((card) => {
+      if (filter === "all") {
+        card.hidden = false;
+      } else if (filter.startsWith("cat:")) {
+        card.hidden = card.dataset.category !== filter.slice(4);
+      } else if (filter.startsWith("access:")) {
+        card.hidden = card.dataset.access !== filter.slice(7);
+      } else if (filter.startsWith("format:")) {
+        card.hidden = card.dataset.format !== filter.slice(7);
+      }
+    });
+  };
+
+  try {
+    const savedView = localStorage.getItem("shelf-view-mode");
+    if (savedView === "catalogue") applyView("catalogue", false);
+  } catch {}
+
+  viewButtons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const mode = btn.dataset.viewMode === "catalogue" ? "catalogue" : "shelf";
+      applyView(mode, true);
+    });
+  });
+
+  filterButtons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      applyFilter(btn.dataset.shelfFilter || "all");
+    });
+  });
+
+  // 3. Random book picker ("随手抽一本").
+  const controls = document.querySelector<HTMLElement>("[data-random-pool]");
+  const randomBtn = document.querySelector<HTMLButtonElement>("[data-random-book]");
+  if (controls?.dataset.randomPool && randomBtn) {
+    try {
+      const pool = JSON.parse(controls.dataset.randomPool) as Array<{
+        slug: string;
+        href: string;
+        category: string;
+        format: string;
+        access: string;
+      }>;
+      randomBtn.addEventListener("click", () => {
+        const filtered = pool.filter((item) => {
+          if (currentFilter === "all") return true;
+          if (currentFilter.startsWith("cat:")) return item.category === currentFilter.slice(4);
+          if (currentFilter.startsWith("access:")) return item.access === currentFilter.slice(7);
+          if (currentFilter.startsWith("format:")) return item.format === currentFilter.slice(7);
+          return true;
+        });
+        const list = filtered.length > 0 ? filtered : pool;
+        const pick = list[Math.floor(Math.random() * list.length)];
+        if (pick) window.location.href = pick.href;
+      });
+    } catch {}
+  }
+
+  // 4. Hydrate reading progress indicators on 3D books and catalogue cards.
+  const hydrateProgress = () => {
+    const store = loadStore();
+    document.querySelectorAll<HTMLElement>(".book-obj[data-book-slug]").forEach((el) => {
+      const slug = el.dataset.bookSlug || "";
+      const entry = store.progress[slug];
+      const hasBookmark = store.bookmarks.some((b) => b.bookSlug === slug);
+      const pct = getBookPercent(entry);
+      const active = Boolean(entry || hasBookmark);
+      el.classList.toggle("has-progress", active);
+      const label = el.querySelector<HTMLElement>("[data-book-progress-label]");
+      if (label) {
+        if (entry) {
+          label.hidden = false;
+          label.textContent = pct >= 100 ? "已读完" : `读至 ${pct}%`;
+        } else if (hasBookmark) {
+          label.hidden = false;
+          label.textContent = "已夹书签";
+        } else {
+          label.hidden = true;
+        }
+      }
+    });
+
+    document.querySelectorAll<HTMLElement>("[data-cat-card][data-book-slug]").forEach((card) => {
+      const slug = card.dataset.bookSlug || "";
+      const entry = store.progress[slug];
+      const badge = card.querySelector<HTMLElement>("[data-cat-progress]");
+      if (!badge) return;
+      if (entry) {
+        const pct = getBookPercent(entry);
+        badge.hidden = false;
+        badge.textContent = pct >= 100 ? "✓ 已读完" : `读至 ${pct}%`;
+      } else {
+        badge.hidden = true;
+      }
+    });
+  };
+
+  hydrateProgress();
+  window.addEventListener(STATE_EVENT, hydrateProgress);
+</script>
